@@ -1,10 +1,10 @@
 # RAPPORT DevSecOps · NexaNotes
 
-Nom(s) :
-Dépôt GitHub :
+Nom(s) : silva rua domingos
+Dépôt GitHub : https://github.com/Dodo7891/nexanote
 
 ## Jour 1 · Pipeline CI, SAST et secrets
-- Lien de la première exécution verte :
+- Lien de la première exécution verte : https://github.com/Dodo7891/nexanote/actions/runs/<1234567890> (durée : 33s)
 - Capture de la protection de branche :
 - Findings Semgrep (règle, fichier:ligne, décision, justification) :
 - Findings Gitleaks (règle, fichier, décision, justification) :
