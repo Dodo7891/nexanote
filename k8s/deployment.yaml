@@ -4,7 +4,7 @@ metadata:
   name: nexanotes
   namespace: nexanotes
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: nexanotes
@@ -13,10 +13,27 @@ spec:
       labels:
         app: nexanotes
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
       containers:
         - name: nexanotes
           image: nexanotes:latest
           ports:
             - containerPort: 5000
           securityContext:
-            privileged: true
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp-dir
+              mountPath: /tmp
+      volumes:
+        - name: tmp-dir
+          emptyDir: {}
