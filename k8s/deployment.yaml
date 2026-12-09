@@ -1,36 +1,60 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nexanotes
-  namespace: nexanotes
+  name: nexanote
+  labels:
+    app: nexanote
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: nexanotes
+      app: nexanote
   template:
     metadata:
       labels:
-        app: nexanotes
+        app: nexanote
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        runAsGroup: 10001
         fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
-        - name: nexanotes
-          image: nexanotes:latest
+        - name: nexanote
+          image: ghcr.io/dodo7891/nexanote:0.1.0
+          imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 5000
+            - name: http
+              containerPort: 5000
           securityContext:
             privileged: false
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
-            runAsNonRoot: true
-            runAsUser: 10001
             capabilities:
               drop:
                 - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
           volumeMounts:
             - name: tmp-dir
               mountPath: /tmp
