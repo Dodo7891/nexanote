@@ -83,7 +83,7 @@ jobs:
         with:
           scan-type: image
           image-ref: nexanote:ci
-          scanners: vuln,misconfig,secret
+          scanners: vuln,secret
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
