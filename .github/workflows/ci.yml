@@ -165,3 +165,8 @@ jobs:
         with:
           name: sbom-cyclonedx
           path: sbom.cdx.json
+
+      - name: Scan SBOM with Grype
+        run: |
+          docker run --rm -v "$PWD:/work" anchore/grype:v0.104.0 \
+            sbom:/work/sbom.cdx.json --fail-on high
