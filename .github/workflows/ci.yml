@@ -116,10 +116,23 @@ jobs:
         run: |
           docker build -t nexanotes .
           docker run -d --name nexanotes -p 5000:5000 nexanotes
-          for i in $(seq 1 30); do curl -fsS http://localhost:5000/health && break; sleep 1; done
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5000/health || curl -fsS http://localhost:5000/; then
+              echo "NexaNotes est prêt."
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "Échec : NexaNotes ne répond pas sur le port 5000"
+              docker ps -a
+              docker logs nexanotes || true
+              exit 1
+            fi
+            sleep 1
+          done
 
       - name: Run ZAP baseline scan (observation mode)
         run: |
+          chmod 777 "$PWD"
           docker run --rm --network host -v "$PWD:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t http://localhost:5000 -r zap-report.html -I
