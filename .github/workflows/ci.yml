@@ -103,4 +103,4 @@ jobs:
         run: pip install --upgrade pip && pip install checkov
 
       - name: Run Checkov on infra and k8s
-        run: checkov -d infra/ -d k8s/
+        run: checkov --config-file .checkov.yaml -d infra/ -d k8s/ --compact
