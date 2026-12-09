@@ -1,9 +1,7 @@
 name: CI
-
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
 
 permissions:
@@ -12,25 +10,163 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Récupérer le code
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q --junitxml=report.xml
+      - run: docker build -t nexanotes:${{ github.sha }} .
+
+  sast:
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep
+    permissions:
+      contents: read
+      security-events: write   # publication du SARIF dans l'onglet Security
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Semgrep (seules les règles ERROR bloquent)
+        run: >
+          semgrep scan --config p/python --config rules/
+          --severity ERROR --error
+          --sarif --output semgrep.sarif
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always()
+        with:
+          sarif_file: semgrep.sarif
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # tout l'historique Git
+      - name: Gitleaks (historique complet, valeurs masquées)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 \
+            git /repo --redact -v
+    
+  sca:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Installer Python 3.12 avec cache pip
+      - name: Run Trivy filesystem vulnerability scan
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  image-scan:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build container image
+        run: docker build -t nexanote:ci .
+
+      - name: Run Trivy image scan
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: image
+          image-ref: nexanote:ci
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+  
+  iac:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
 
-      - name: Installer les dépendances de développement
-        run: pip install -r requirements-dev.txt
+      - name: Install Checkov
+        run: pip install --upgrade pip && pip install checkov
 
-      - name: Lancer les tests unitaires
-        run: pytest -q
+      - name: Run Checkov on infra and k8s
+        run: checkov --config-file .checkov.yaml -d infra/ -d k8s/ --compact
 
-      - name: Construire l'image Docker taguée avec le SHA du commit
-        run: docker build -t nexanote:${{ github.sha }} .
+  dast:
+    needs: image-scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build and start NexaNotes container
+        run: |
+          docker build -t nexanotes .
+          docker run -d --name nexanotes -p 5000:5000 nexanotes
+          sleep 2
+          docker ps -a
+          docker logs nexanotes
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5000/health || curl -fsS http://localhost:5000/; then
+              echo "NexaNotes est prêt."
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "Échec : NexaNotes ne répond pas sur le port 5000"
+              exit 1
+            fi
+            sleep 1
+          done
+
+      - name: Run ZAP baseline scan (observation mode)
+        run: |
+          chmod 777 "$PWD"
+          docker run --rm --network host -v "$PWD:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:5000 -c rules.tsv -r zap-report.html
+
+      - name: Upload ZAP baseline report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline-report
+          path: zap-report.html
+
+  sbom:
+    needs: image-scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build image, save archive and generate SBOM
+        run: |
+          docker build -t nexanotes:1.0.0 .
+          docker save nexanotes:1.0.0 -o image.tar
+          docker run --rm -v "$PWD:/work" anchore/syft:v1.38.0 \
+            docker-archive:/work/image.tar -o cyclonedx-json=/work/sbom.cdx.json
+
+      - name: Upload SBOM artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+
+      - name: Scan SBOM with Grype
+        run: |
+          docker run --rm -v "$PWD:/work" anchore/grype:v0.104.0 \
+            sbom:/work/sbom.cdx.json --fail-on high
