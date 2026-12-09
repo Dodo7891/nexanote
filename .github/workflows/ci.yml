@@ -87,3 +87,20 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
+  
+  iac:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Checkov
+        run: pip install --upgrade pip && pip install checkov
+
+      - name: Run Checkov on infra and k8s
+        run: checkov -d infra/ -d k8s/
