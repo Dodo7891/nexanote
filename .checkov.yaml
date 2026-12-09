@@ -1,0 +1,5 @@
+skip-check:
+  - CKV_AWS_144 # Bucket d'exports et de logs régénérables en démo, réplication inter-régions non requise | Ticket: SEC-201
+  - CKV2_AWS_62 # Notifications d'événements S3 non nécessaires dans cet environnement de démo | Ticket: SEC-202
+  - CKV2_AWS_5  # Security group d'administration défini dans le module IaC sans instance EC2 attachée dans ce manifeste | Ticket: SEC-203
+  - CKV_K8S_43  # Image de démonstration sans digest @sha256 figé en environnement local/TP | Ticket: SEC-204
