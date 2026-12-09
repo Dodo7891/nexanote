@@ -116,6 +116,9 @@ jobs:
         run: |
           docker build -t nexanotes .
           docker run -d --name nexanotes -p 5000:5000 nexanotes
+          sleep 2
+          docker ps -a
+          docker logs nexanotes
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:5000/health || curl -fsS http://localhost:5000/; then
               echo "NexaNotes est prêt."
@@ -123,8 +126,6 @@ jobs:
             fi
             if [ "$i" -eq 30 ]; then
               echo "Échec : NexaNotes ne répond pas sur le port 5000"
-              docker ps -a
-              docker logs nexanotes || true
               exit 1
             fi
             sleep 1
