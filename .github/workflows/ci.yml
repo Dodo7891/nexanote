@@ -144,3 +144,24 @@ jobs:
         with:
           name: zap-baseline-report
           path: zap-report.html
+
+  sbom:
+    needs: image-scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build image, save archive and generate SBOM
+        run: |
+          docker build -t nexanotes:1.0.0 .
+          docker save nexanotes:1.0.0 -o image.tar
+          docker run --rm -v "$PWD:/work" anchore/syft:v1.38.0 \
+            docker-archive:/work/image.tar -o cyclonedx-json=/work/sbom.cdx.json
+
+      - name: Upload SBOM artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
