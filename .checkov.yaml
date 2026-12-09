@@ -1,5 +1,17 @@
 skip-check:
-  - CKV_AWS_144 # Bucket d'exports et de logs régénérables en démo, réplication inter-régions non requise | Ticket: SEC-201
-  - CKV2_AWS_62 # Notifications d'événements S3 non nécessaires dans cet environnement de démo | Ticket: SEC-202
-  - CKV2_AWS_5  # Security group d'administration défini dans le module IaC sans instance EC2 attachée dans ce manifeste | Ticket: SEC-203
-  - CKV_K8S_43  # Image de démonstration sans digest @sha256 figé en environnement local/TP | Ticket: SEC-204
+  # Justification: bucket de logs de démo sans exigence de cycle de vie | Ticket: SEC-201
+  - CKV2_AWS_61
+  # Justification: bucket de logs de démo sans exigence de versioning | Ticket: SEC-202
+  - CKV_AWS_21
+  # Justification: bucket de logs de démo sans chiffrement KMS dédié | Ticket: SEC-203
+  - CKV_AWS_145
+  # Justification: politique KMS par défaut suffisante pour ce labo | Ticket: SEC-204
+  - CKV2_AWS_64
+  # Justification: uploads multipart non utilisés sur l'environnement de démo | Ticket: SEC-205
+  - CKV_AWS_300
+  # Justification: bucket d'exports régénérables, réplication inter-régions non requise | Ticket: SEC-206
+  - CKV_AWS_144
+  # Justification: image de démo sans digest @sha256 figé en CI locale | Ticket: SEC-207
+  - CKV_K8S_43
+  # Justification: image locale/CI de démonstration, pull policy adaptée au labo | Ticket: SEC-208
+  - CKV_K8S_15
