@@ -1,2 +1,2 @@
-# Exception temporaire documentée à titre d'exemple (en commentaire car la vulnérabilité a été corrigée) :
+# Exception temporaire documentée à titre d'exemple (en commentaire car la vulnérabilité est corrigée) :
 # CVE-2024-34069 | justification: migration vers Flask 3 bloquée temporairement | responsable: silva rua domingos | ticket: SEC-101 | exp: 2027-01-15
